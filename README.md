@@ -39,24 +39,21 @@ Abra `http://localhost:3000`, escolha um nome e uma sala, permita câmera e micr
 
 Para testar o agente só no terminal, sem navegador: `uv run agent.py console`.
 
-## ⚠️ Segurança: `/api/token` é aberto
+## Segurança
 
-Este projeto é um **exemplo para rodar localmente**. A rota `POST /api/token` (`src/app/api/token/route.ts`) **não tem autenticação**: quem conseguir chamá-la recebe um token válido, entra em qualquer sala e ainda dispara o agente de IA, que usa a sua chave de modelo (OpenAI ou Gemini) e gera custo.
-
-Antes de expor o app na internet:
-
-- exija login na rota (sessão, JWT ou o que o seu sistema já usa) e deduza o nome do usuário da sessão, em vez de aceitar o `name` enviado pelo navegador;
-- defina quais salas cada usuário pode abrir, em vez de aceitar qualquer `room`;
-- limite a taxa de chamadas (rate limit) e o tamanho do corpo da requisição;
-- mantenha `LIVEKIT_API_SECRET` e as chaves de modelo apenas em variáveis de ambiente do servidor, nunca no repositório (`.env*` já está no `.gitignore`);
-- troque `devkey` e `secret`: eles são as credenciais públicas do modo dev do LiveKit e só servem na sua máquina.
+- **Código de acesso:** a rota `POST /api/token` exige o `ACCESS_CODE` (campo na tela inicial). Em produção (`NODE_ENV=production`) ela recusa tudo se o `ACCESS_CODE` não estiver definido. Sem isso, qualquer pessoa receberia um token, entraria em qualquer sala e acionaria o agente, que gasta a sua chave de modelo (OpenAI ou Gemini).
+- **Limite de uso:** no máximo 10 pedidos de token por minuto por IP (em memória, serve para uma instância).
+- **Isto é uma proteção simples, não um sistema de login.** Para muitos usuários, troque por autenticação de verdade (sessão ou JWT), tire o nome do usuário da sessão e defina quais salas cada um pode abrir.
+- Mantenha `LIVEKIT_API_SECRET` e as chaves de modelo apenas em variáveis de ambiente do servidor, nunca no repositório (`.env*` já está no `.gitignore`).
+- Troque `devkey` e `secret`: são as credenciais públicas do modo dev do LiveKit e só servem na sua máquina.
 
 ## Variáveis de ambiente
 
 | Arquivo | Variável | Para quê |
 |---|---|---|
-| `.env.local` | `NEXT_PUBLIC_LIVEKIT_URL` | URL do servidor LiveKit (`ws://` local, `wss://` em produção) |
+| `.env.local` | `LIVEKIT_URL` | URL do servidor LiveKit (`ws://` local, `wss://` em produção), lida em tempo de execução |
 | `.env.local` | `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` | assinam o token (só servidor) |
+| `.env.local` | `ACCESS_CODE` | código pedido na tela inicial (opcional em dev, obrigatório em produção) |
 | `.env.local` | `LIVEKIT_AGENT_NAME` | nome do agente a chamar (igual ao `agent_name` em `agent.py`) |
 | `agent/.env` | `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` | o agente conecta no mesmo servidor |
 | `agent/.env` | `OPENAI_API_KEY` | STT, LLM e TTS (opção A) |
@@ -69,8 +66,25 @@ Antes de expor o app na internet:
 - **Mudar o visual:** `src/components/Call.tsx` e `src/app/globals.css`.
 - **Avatar em vídeo para o agente:** veja os exemplos de avatar em https://github.com/livekit/agents/tree/main/examples/avatar.
 
-## Produção
+## Produção (VPS com Docker)
 
-- Use a [LiveKit Cloud](https://cloud.livekit.io) ou hospede o servidor (https://docs.livekit.io/transport/self-hosting/). Em ambos, troque URL, chave e segredo.
-- Proteja `/api/token` com a autenticação do seu sistema (veja o aviso de segurança acima).
-- Rode o agente como serviço (`uv run agent.py start`) perto do servidor LiveKit.
+Tudo roda numa máquina: servidor LiveKit, app Next.js e agente, via `docker-compose.prod.yml`.
+
+```
+Navegador ──https──▶ nginx (meet.exemplo.com) ──▶ app :3010
+Navegador ──wss────▶ nginx (lk.exemplo.com)   ──▶ LiveKit :7880
+Navegador ──UDP 7882 / TCP 7881 direto────────▶ LiveKit   (mídia, sem passar pelo nginx)
+Agente ──ws://livekit:7880──▶ LiveKit  (rede interna do Docker)
+```
+
+1. **DNS:** dois registros A para o IP da máquina, `meet` e `lk`. No Cloudflare, os dois como **só DNS** (nuvem cinza): o proxy deles não repassa UDP.
+2. **Firewall:** libere a entrada de **7881/TCP e 7882/UDP**. Se o provedor da VPS tiver firewall no painel, é lá que se libera. Sem isso a tela abre e a sala conecta, mas áudio e vídeo não chegam.
+3. **Variáveis:** copie `.env.production.example` para `.env` e preencha (`LIVEKIT_PUBLIC_URL=wss://lk.exemplo.com`, chave e segredo novos e aleatórios, `ACCESS_CODE`, `GOOGLE_API_KEY` ou outra chave de modelo). Não faça commit do `.env`.
+4. **Subir:** `docker compose -f docker-compose.prod.yml up -d --build`.
+5. **HTTPS:** use os exemplos em `deploy/nginx/` (troque os domínios), ative os sites e emita os certificados com `certbot --nginx -d meet.exemplo.com` e `certbot --nginx -d lk.exemplo.com`.
+
+Notas:
+
+- O `deploy/livekit.yaml` não tem segredos: chave e segredo entram pela variável `LIVEKIT_KEYS`.
+- Redes que bloqueiam UDP e TCP nessas portas não conectam sem o TURN do LiveKit (porta 5349 com TLS), que este exemplo não configura.
+- Rode o agente perto do servidor LiveKit; na LiveKit Cloud você também pode hospedá-lo por lá.

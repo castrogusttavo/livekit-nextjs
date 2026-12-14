@@ -1,0 +1,7 @@
+# LiveKit server config for production. No secrets here:
+# the API key and secret come from the LIVEKIT_KEYS environment variable (see docker-compose.prod.yml).
+port: 7880
+rtc:
+  tcp_port: 7881        # media over TCP (fallback)
+  udp_port: 7882        # media over UDP (main path)
+  use_external_ip: true # advertise the server public IP to browsers

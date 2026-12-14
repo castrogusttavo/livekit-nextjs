@@ -1,0 +1,40 @@
+# Production: LiveKit server + Next.js app + AI agent on one machine.
+# Put the variables in .env (see .env.production.example). Never commit that file.
+services:
+  livekit:
+    image: livekit/livekit-server:latest
+    command: --config /etc/livekit.yaml
+    environment:
+      LIVEKIT_KEYS: "${LIVEKIT_API_KEY}: ${LIVEKIT_API_SECRET}"
+    volumes:
+      - ./deploy/livekit.yaml:/etc/livekit.yaml:ro
+    ports:
+      - "127.0.0.1:7880:7880"   # signalling, reached through nginx (wss)
+      - "7881:7881"             # media over TCP
+      - "7882:7882/udp"         # media over UDP
+    restart: unless-stopped
+
+  app:
+    image: livekit-meet-app:latest
+    build: .
+    environment:
+      LIVEKIT_URL: ${LIVEKIT_PUBLIC_URL}
+      LIVEKIT_API_KEY: ${LIVEKIT_API_KEY}
+      LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET}
+      LIVEKIT_AGENT_NAME: assistente
+      ACCESS_CODE: ${ACCESS_CODE}
+    ports:
+      - "127.0.0.1:3010:3000"
+    restart: unless-stopped
+
+  agent:
+    image: livekit-meet-agent:latest
+    build: ./agent
+    environment:
+      LIVEKIT_URL: ws://livekit:7880
+      LIVEKIT_API_KEY: ${LIVEKIT_API_KEY}
+      LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET}
+      GOOGLE_API_KEY: ${GOOGLE_API_KEY}
+    depends_on:
+      - livekit
+    restart: unless-stopped
