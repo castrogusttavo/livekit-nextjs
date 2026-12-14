@@ -1,0 +1,8 @@
+# Local LiveKit server in dev mode (key "devkey", secret "secret").
+# host network on Linux keeps WebRTC (UDP) simple on localhost.
+services:
+  livekit:
+    image: livekit/livekit-server:latest
+    command: --dev --bind 0.0.0.0
+    network_mode: host
+    restart: unless-stopped
