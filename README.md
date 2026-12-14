@@ -39,6 +39,18 @@ Abra `http://localhost:3000`, escolha um nome e uma sala, permita câmera e micr
 
 Para testar o agente só no terminal, sem navegador: `uv run agent.py console`.
 
+## ⚠️ Segurança: `/api/token` é aberto
+
+Este projeto é um **exemplo para rodar localmente**. A rota `POST /api/token` (`src/app/api/token/route.ts`) **não tem autenticação**: quem conseguir chamá-la recebe um token válido, entra em qualquer sala e ainda dispara o agente de IA, que usa a sua chave de modelo (OpenAI ou Gemini) e gera custo.
+
+Antes de expor o app na internet:
+
+- exija login na rota (sessão, JWT ou o que o seu sistema já usa) e deduza o nome do usuário da sessão, em vez de aceitar o `name` enviado pelo navegador;
+- defina quais salas cada usuário pode abrir, em vez de aceitar qualquer `room`;
+- limite a taxa de chamadas (rate limit) e o tamanho do corpo da requisição;
+- mantenha `LIVEKIT_API_SECRET` e as chaves de modelo apenas em variáveis de ambiente do servidor, nunca no repositório (`.env*` já está no `.gitignore`);
+- troque `devkey` e `secret`: eles são as credenciais públicas do modo dev do LiveKit e só servem na sua máquina.
+
 ## Variáveis de ambiente
 
 | Arquivo | Variável | Para quê |
@@ -60,5 +72,5 @@ Para testar o agente só no terminal, sem navegador: `uv run agent.py console`.
 ## Produção
 
 - Use a [LiveKit Cloud](https://cloud.livekit.io) ou hospede o servidor (https://docs.livekit.io/transport/self-hosting/). Em ambos, troque URL, chave e segredo.
-- Proteja `/api/token` com a autenticação do seu sistema; hoje qualquer visitante recebe um token.
+- Proteja `/api/token` com a autenticação do seu sistema (veja o aviso de segurança acima).
 - Rode o agente como serviço (`uv run agent.py start`) perto do servidor LiveKit.
