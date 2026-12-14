@@ -47,9 +47,16 @@ export async function POST(req: Request) {
   const apiKey = process.env.LIVEKIT_API_KEY;
   const apiSecret = process.env.LIVEKIT_API_SECRET;
   // Read at runtime (not baked into the build), so one image works on any server.
-  const url = process.env.LIVEKIT_URL ?? process.env.NEXT_PUBLIC_LIVEKIT_URL;
+  let url = process.env.LIVEKIT_URL ?? process.env.NEXT_PUBLIC_LIVEKIT_URL;
   if (!apiKey || !apiSecret || !url) {
     return NextResponse.json({ error: "LiveKit env vars are missing" }, { status: 500 });
+  }
+  // A path like "/livekit" (behind a reverse proxy) becomes wss://<same host>/livekit,
+  // so it works from any IP or domain that reaches the app.
+  if (url.startsWith("/")) {
+    const host = req.headers.get("x-forwarded-host") ?? req.headers.get("host");
+    const secure = (req.headers.get("x-forwarded-proto") ?? new URL(req.url).protocol.replace(":", "")) === "https";
+    url = `${secure ? "wss" : "ws"}://${host}${url}`;
   }
 
   const roomName = (room ?? "").trim().slice(0, 64);

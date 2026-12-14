@@ -1,0 +1,23 @@
+# Local network test: LiveKit + HTTPS proxy. The app and the agent run on the host.
+# Start with ./lan.sh up (it creates .env.lan with random keys).
+services:
+  livekit:
+    image: livekit/livekit-server:latest
+    command: --bind 0.0.0.0 --node-ip ${LAN_IP}
+    network_mode: host
+    environment:
+      LIVEKIT_KEYS: "${LIVEKIT_API_KEY}: ${LIVEKIT_API_SECRET}"
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2-alpine
+    network_mode: host
+    environment:
+      LAN_IP: ${LAN_IP}
+    volumes:
+      - ./deploy/Caddyfile.lan:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    restart: unless-stopped
+
+volumes:
+  caddy-data:

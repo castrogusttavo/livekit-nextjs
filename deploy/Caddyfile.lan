@@ -1,0 +1,19 @@
+# HTTPS for the local network (self-signed certificate, accepted once per browser).
+# Needed because camera, microphone and screen sharing only work on HTTPS.
+{
+	auto_https disable_redirects
+	local_certs
+}
+
+https://{$LAN_IP}:3443 {
+	tls internal
+
+	# LiveKit signalling (WebSocket) under the same address.
+	handle_path /livekit/* {
+		reverse_proxy 127.0.0.1:7880
+	}
+
+	handle {
+		reverse_proxy 127.0.0.1:3000
+	}
+}

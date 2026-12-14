@@ -48,3 +48,6 @@ agent/.venv/
 agent/__pycache__/
 agent/.env
 !.env.production.example
+
+# lan test
+/.lan/
